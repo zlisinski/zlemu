@@ -18,4 +18,5 @@ target_link_libraries(zlemu_core
 
 enable_testing()
 
+add_subdirectory(nes)
 add_subdirectory(sms)
