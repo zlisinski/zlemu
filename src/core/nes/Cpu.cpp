@@ -129,6 +129,24 @@ inline void Cpu::Plp()
 }
 
 
+inline void Cpu::And(uint8_t value)
+{
+    LoadRegister8(reg.a, reg.a & value);
+}
+
+
+inline void Cpu::Ora(uint8_t value)
+{
+    LoadRegister8(reg.a, reg.a | value);
+}
+
+
+inline void Cpu::Eor(uint8_t value)
+{
+    LoadRegister8(reg.a, reg.a ^ value);
+}
+
+
 inline void Cpu::Adc(uint8_t value)
 {
     uint16_t result = reg.a + value + reg.flags.c;
@@ -277,6 +295,94 @@ inline void Cpu::RorPtr(uint16_t addr)
     reg.flags.c = value & 0x01;
     SetNZFlags(result);
     PtrWrite8(addr, result);
+}
+
+
+inline void Cpu::Slo(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Asl(value);
+    Ora(value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Rla(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Rol(value);
+    And(value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Sre(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Lsr(value);
+    Eor(value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Rra(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Ror(value);
+    Adc(value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Dcp(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Dec(value);
+    Cmp(reg.a, value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Isc(uint16_t addr)
+{
+    extraCycles = 0;
+    uint8_t value = PtrRead8(addr);
+    Inc(value);
+    Sbc(value);
+    PtrWrite8(addr, value);
+}
+
+
+inline void Cpu::Anc(uint8_t value)
+{
+    And(value);
+    reg.flags.c = Bytes::TestBit<7>(reg.a);
+}
+
+
+inline void Cpu::Alr(uint8_t value)
+{
+    uint8_t result = reg.a & value;
+    reg.flags.c = Bytes::TestBit<0>(result);
+    result >>= 1;
+    reg.a = result;
+    SetNZFlags(reg.a);
+}
+
+
+inline void Cpu::Arr(uint8_t value)
+{
+    uint8_t result = reg.a & value;
+    result = (result >> 1) | (reg.flags.c << 7);
+    reg.flags.c = Bytes::TestBit<6>(result);
+    reg.flags.v = reg.flags.c ^ Bytes::TestBit<5>(result);
+    reg.a = result;
+    SetNZFlags(reg.a);
 }
 
 
@@ -460,6 +566,14 @@ void Cpu::Cycle()
         case 0xBC: // LDY Absolute,X
             LoadRegister8(reg.y, PtrRead8(operandAddr)); break;
 
+        case 0xA3: // LAX Indirect,X (Undocumented)
+        case 0xA7: // LAX Zero page (Undocumented)
+        case 0xAF: // LAX Absolute (Undocumented)
+        case 0xB3: // LAX Indirect,Y (Undocumented)
+        case 0xB7: // LAX Zero page,Y (Undocumented)
+        case 0xBF: // LAX Absolute,Y (Undocumented)
+            LoadRegister8(reg.a, PtrRead8(operandAddr)); reg.x = reg.a; break;
+
         case 0x81: // STA Indirect,X
         case 0x85: // STA Zero page
         case 0x8D: // STA Absolute
@@ -479,6 +593,12 @@ void Cpu::Cycle()
         case 0x94: // STY Zero page,X
             PtrWrite8(operandAddr, reg.y); break;
 
+        case 0x83: // SAX Indirect,X (Undocumented)
+        case 0x87: // SAX Zero page (Undocumented)
+        case 0x8F: // SAX Absolute (Undocumented)
+        case 0x97: // SAX Zero page,Y (Undocumented)
+            PtrWrite8(operandAddr, reg.a & reg.x); break;
+
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         /// Stack
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -495,7 +615,7 @@ void Cpu::Cycle()
         /// Logic
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         case 0x29: // AND Immediate
-            LoadRegister8(reg.a, reg.a & operand[0]); break;
+            And(operand[0]); break;
         case 0x21: // AND Indirect,X
         case 0x25: // AND Zero Page
         case 0x2D: // AND Absolute
@@ -503,10 +623,10 @@ void Cpu::Cycle()
         case 0x35: // AND Zero Page,X
         case 0x39: // AND Absolute,Y
         case 0x3D: // AND Absolute,X
-            LoadRegister8(reg.a, reg.a & PtrRead8(operandAddr)); break;
+            And(PtrRead8(operandAddr)); break;
 
         case 0x09: // ORA Immediate
-            LoadRegister8(reg.a, reg.a | operand[0]); break;
+            Ora(operand[0]); break;
         case 0x01: // ORA Indirect,X
         case 0x05: // ORA Zero Page
         case 0x0D: // ORA Absolute
@@ -514,10 +634,10 @@ void Cpu::Cycle()
         case 0x15: // ORA Zero Page,X
         case 0x19: // ORA Absolute,Y
         case 0x1D: // ORA Absolute,X
-            LoadRegister8(reg.a, reg.a | PtrRead8(operandAddr)); break;
+            Ora(PtrRead8(operandAddr)); break;
 
         case 0x49: // EOR Immediate
-            LoadRegister8(reg.a, reg.a ^ operand[0]); break;
+            Eor(operand[0]); break;
         case 0x41: // EOR Indirect,X
         case 0x45: // EOR Zero Page
         case 0x4D: // EOR Absolute
@@ -525,7 +645,7 @@ void Cpu::Cycle()
         case 0x55: // EOR Zero Page,X
         case 0x59: // EOR Absolute,Y
         case 0x5D: // EOR Absolute,X
-            LoadRegister8(reg.a, reg.a ^ PtrRead8(operandAddr)); break;
+            Eor(PtrRead8(operandAddr)); break;
 
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         /// Arithmetic
@@ -634,6 +754,70 @@ void Cpu::Cycle()
         case 0x7E: // ROR Absolute,X
             RorPtr(operandAddr); break;
 
+        case 0x03: // SLO Indirect,X (Undocumented)
+        case 0x07: // SLO Zero Page (Undocumented)
+        case 0x0F: // SLO Absolute (Undocumented)
+        case 0x13: // SLO Indirect,Y (Undocumented)
+        case 0x17: // SLO Zero Page,X (Undocumented)
+        case 0x1B: // SLO Absolute,Y (Undocumented)
+        case 0x1F: // SLO Absolute,X (Undocumented)
+            Slo(operandAddr); break;
+
+        case 0x23: // RLA Indirect,X (Undocumented)
+        case 0x27: // RLA Zero Page (Undocumented)
+        case 0x2F: // RLA Absolute (Undocumented)
+        case 0x33: // RLA Indirect,Y (Undocumented)
+        case 0x37: // RLA Zero Page,X (Undocumented)
+        case 0x3B: // RLA Absolute,Y (Undocumented)
+        case 0x3F: // RLA Absolute,X (Undocumented)
+            Rla(operandAddr); break;
+
+        case 0x43: // SRE Indirect,X (Undocumented)
+        case 0x47: // SRE Zero Page (Undocumented)
+        case 0x4F: // SRE Absolute (Undocumented)
+        case 0x53: // SRE Indirect,Y (Undocumented)
+        case 0x57: // SRE Zero Page,X (Undocumented)
+        case 0x5B: // SRE Absolute,Y (Undocumented)
+        case 0x5F: // SRE Absolute,X (Undocumented)
+            Sre(operandAddr); break;
+
+        case 0x63: // RRA Indirect,X (Undocumented)
+        case 0x67: // RRA Zero Page (Undocumented)
+        case 0x6F: // RRA Absolute (Undocumented)
+        case 0x73: // RRA Indirect,Y (Undocumented)
+        case 0x77: // RRA Zero Page,X (Undocumented)
+        case 0x7B: // RRA Absolute,Y (Undocumented)
+        case 0x7F: // RRA Absolute,X (Undocumented)
+            Rra(operandAddr); break;
+
+        case 0xC3: // DCP Indirect,X (Undocumented)
+        case 0xC7: // DCP Zero Page (Undocumented)
+        case 0xCF: // DCP Absolute (Undocumented)
+        case 0xD3: // DCP Indirect,Y (Undocumented)
+        case 0xD7: // DCP Zero Page,X (Undocumented)
+        case 0xDB: // DCP Absolute,Y (Undocumented)
+        case 0xDF: // DCP Absolute,X (Undocumented)
+            Dcp(operandAddr); break;
+
+        case 0xE3: // ISC Indirect,X (Undocumented)
+        case 0xE7: // ISC Zero Page (Undocumented)
+        case 0xEF: // ISC Absolute (Undocumented)
+        case 0xF3: // ISC Indirect,Y (Undocumented)
+        case 0xF7: // ISC Zero Page,X (Undocumented)
+        case 0xFB: // ISC Absolute,Y (Undocumented)
+        case 0xFF: // ISC Absolute,X (Undocumented)
+            Isc(operandAddr); break;
+
+        case 0x0B: // ANC Immediate (Undocumented)
+        case 0x2B:
+            Anc(operand[0]); break;
+
+        case 0x4B: // ALR Immediate (Undocumented)
+            Alr(operand[0]); break;
+
+        case 0x6B: // ARR Immediate (Undocumented)
+            Arr(operand[0]); break;
+
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         /// Branching
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -687,6 +871,29 @@ void Cpu::Cycle()
 
         case 0xEA: // NOP
             break;
+        // Undocumented NOP
+        case 0x04: case 0x0C:
+        case 0x14: case 0x1A: case 0x1C:
+        case 0x34: case 0x3A: case 0x3C:
+        case 0x44:
+        case 0x54: case 0x5A: case 0x5C:
+        case 0x64:
+        case 0x74: case 0x7A: case 0x7C:
+        case 0x80: case 0x82: case 0x89:
+        case 0xC2:
+        case 0xD4: case 0xDA: case 0xDC:
+        case 0xE2:
+        case 0xF4: case 0xFA: case 0xFC:
+            cycles += extraCycles;
+            break;
+
+        // STOP
+        case 0x02: case 0x12: case 0x22:
+        case 0x32: case 0x42: case 0x52:
+        case 0x62: case 0x72: case 0x92:
+        case 0xB2: case 0xD2: case 0xF2:
+            throw std::runtime_error(fmt("Hit STOP opcode %02X at %04X", opcode, reg.pc - 1));
+
         default:
             NotYetImplemented(opcode);
     }

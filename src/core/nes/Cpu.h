@@ -84,6 +84,10 @@ protected:
     uint16_t Pop16();
     void Plp();
 
+    void And(uint8_t value);
+    void Ora(uint8_t value);
+    void Eor(uint8_t value);
+
     void Adc(uint8_t value);
     void Sbc(uint8_t value);
     void Cmp(uint8_t a, uint8_t b);
@@ -100,6 +104,16 @@ protected:
     void RolPtr(uint16_t addr);
     void Ror(uint8_t &src);
     void RorPtr(uint16_t addr);
+
+    void Slo(uint16_t addr);
+    void Rla(uint16_t addr);
+    void Sre(uint16_t addr);
+    void Rra(uint16_t addr);
+    void Dcp(uint16_t addr);
+    void Isc(uint16_t addr);
+    void Anc(uint8_t value);
+    void Alr(uint8_t value);
+    void Arr(uint8_t value);
 
     void Branch(bool condition, uint16_t addr);
     void Jsr(uint16_t addr);
