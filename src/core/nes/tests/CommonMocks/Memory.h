@@ -3,7 +3,6 @@
 
 #include <array>
 
-#include "Bytes.h"
 #include "Zlemu.h"
 
 
@@ -17,20 +16,8 @@ public:
     Memory();
     ~Memory() = default;
 
-    uint8_t ReadByte(uint16_t addr) const;
-    uint16_t ReadWord(uint16_t addr) const
-    {
-        uint8_t low = ReadByte(addr);
-        uint8_t high = ReadByte(addr + 1);
-        return Bytes::Make16Bit(high, low);
-    }
-
-    void WriteByte(uint16_t addr, uint8_t value);
-    void WriteWord(uint16_t addr, uint16_t value)
-    {
-        WriteByte(addr, Bytes::GetByte<0>(value));
-        WriteByte(addr + 1, Bytes::GetByte<1>(value));
-    }
+    uint8_t Read(uint16_t addr) const;
+    void Write(uint16_t addr, uint8_t value);
 
     void ClearMemory()
     {

@@ -3,16 +3,16 @@
 #include <core/Bytes.h>
 #include <core/Logger.h>
 #include <core/Utils.h>
+#include "Bus.h"
 #include "Cpu.h"
 #include "CpuOpcodes.h"
-#include "Memory.h"
 
 
 namespace Nes
 {
 
-Cpu::Cpu(Memory *memory) :
-    memory(memory)
+Cpu::Cpu(Bus *bus) :
+    bus(bus)
 {
 
 }
@@ -26,7 +26,7 @@ void Cpu::Reset()
 
 inline uint8_t Cpu::PtrRead8(uint16_t addr)
 {
-    return memory->ReadByte(addr);
+    return bus->Read(addr);
 }
 
 
@@ -48,13 +48,13 @@ inline uint16_t Cpu::PtrRead16WrapPage(uint16_t addr)
 
 inline void Cpu::PtrWrite8(uint16_t addr, uint8_t value)
 {
-    memory->WriteByte(addr, value);
+    bus->Write(addr, value);
 }
 
 
 inline uint8_t Cpu::ReadPC8()
 {
-    uint8_t byte = memory->ReadByte(reg.pc++);
+    uint8_t byte = bus->Read(reg.pc++);
     return byte;
 }
 

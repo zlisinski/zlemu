@@ -7,6 +7,7 @@
 #include <QString>
 
 // Include the mocks first so they override subsequent includes.
+#include "../CommonMocks/Bus.h"
 #include "../CommonMocks/Memory.h"
 
 #include "../TestLogger.h"
@@ -23,7 +24,7 @@ const QString JSON_PATH = "./test_data/65x02/nes6502/v1/";
 class CpuEx : public Cpu
 {
 public:
-    CpuEx(Memory *memory) : Cpu(memory) {}
+    CpuEx(Bus *bus) : Cpu(bus) {}
     ~CpuEx() = default;
 
     using Cpu::reg;
@@ -36,12 +37,12 @@ class CpuTest : public ::testing::Test, public ::testing::WithParamInterface<Tes
 protected:
     CpuTest()
     {
-        //bus = new Bus(nullptr, nullptr);
         memory = new Memory();
+        bus = new Bus(memory);
         //interrupt = new Interrupt();
         //timer = new Timer(nullptr);
         //cpu = new CpuEx(bus, memory, timer, interrupt);
-        cpu = new CpuEx(memory);
+        cpu = new CpuEx(bus);
     }
 
     ~CpuTest() override
@@ -53,7 +54,7 @@ protected:
     void RunInstructionTest(const QString &opcodeName, const QString &opcode);
     void FormatData(const QJsonObject &obj, QString &str);
 
-    //Bus *bus;
+    Bus *bus;
     CpuEx *cpu;
     Memory *memory;
     //Timer *timer;
@@ -102,7 +103,7 @@ void CpuTest::RunInstructionTest(const QString &opcodeName, const QString &opcod
             ASSERT_LE(addr, 0xFFFF) << testName;
             ASSERT_GE(val, 0) << testName;
             ASSERT_LE(val, 0xFF) << testName;
-            memory->WriteByte(addr, val);
+            memory->Write(addr, val);
         }
 
         // Run the opcode.
@@ -128,7 +129,7 @@ void CpuTest::RunInstructionTest(const QString &opcodeName, const QString &opcod
             ASSERT_LE(addr, 0xFFFF) << testName;
             ASSERT_GE(val, 0) << testName;
             ASSERT_LE(val, 0xFF) << testName;
-            EXPECT_EQ(memory->ReadByte(addr), val) << testName;
+            EXPECT_EQ(memory->Read(addr), val) << testName;
         }
 
         // Verify timing.
@@ -235,7 +236,7 @@ void CpuTest::FormatData(const QJsonObject &obj, QString &str)
     for (int i = 0; i < finalRam.size(); i++)
     {
         QJsonArray pair = finalRam[i].toArray();
-        expectedRamStrings.append(QStringLiteral("\t\t0x%1 = 0x%2").arg(pair[0].toInt(), 6, 16, QChar('0')).arg(memory->ReadByte(pair[0].toInt()), 2, 16, QChar('0')));
+        expectedRamStrings.append(QStringLiteral("\t\t0x%1 = 0x%2").arg(pair[0].toInt(), 6, 16, QChar('0')).arg(memory->Read(pair[0].toInt()), 2, 16, QChar('0')));
     }
     expectedRamStrings.sort();
     str += expectedRamStrings.join(QChar('\n')) + "\n";

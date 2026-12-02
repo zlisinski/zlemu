@@ -6,7 +6,7 @@
 namespace Nes
 {
 
-class Memory;
+class Bus;
 struct OpcodeInfo;
 
 
@@ -57,7 +57,7 @@ struct Registers
 class Cpu
 {
 public:
-    Cpu(Memory *memory);
+    Cpu(Bus *bus);
 
     void Reset();
     void Cycle();
@@ -139,7 +139,7 @@ protected:
     uint8_t cycles = 0;
     uint8_t extraCycles = 0;
 
-    Memory *memory = nullptr;
+    Bus *bus = nullptr;
 };
 
 }
