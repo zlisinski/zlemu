@@ -7,18 +7,20 @@
 namespace Nes
 {
 
+class Cartridge;
 class Memory;
 
 class Bus
 {
 public:
-    Bus(Memory *memory);
+    Bus(Cartridge *cartridge, Memory *memory);
     ~Bus() = default;
 
     uint8_t Read(uint16_t address);
     void Write(uint16_t address, uint8_t value);
 
 protected:
+    Cartridge *cartridge = nullptr;
     Memory *memory = nullptr;
 };
 

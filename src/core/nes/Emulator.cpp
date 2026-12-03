@@ -30,19 +30,19 @@ Emulator::~Emulator()
 
 void Emulator::SetBios(std::vector<uint8_t> data)
 {
-    bios = std::move(data);
+    (void)data;
 }
 
 
 void Emulator::SetRom(std::vector<uint8_t> data)
 {
-    //cartridge.Load(std::move(data));
+    cartridge.Load(std::move(data));
 }
 
 
 bool Emulator::StartEmulation()
 {
-    /*if (!cartridge.IsLoaded())
+    if (!cartridge.IsLoaded())
     {
         LogError("No ROM loaded");
         return false;
@@ -50,20 +50,11 @@ bool Emulator::StartEmulation()
 
     EndEmulation();
 
-    interrupt = new Interrupt();
-    ppu = new Ppu(interrupt, displayInterface);
-    input = new Input(ppu);
     memory = new Memory();
-    bus = new Bus(input, memory, ppu);
-    timer = new Timer(ppu);
-    cpu = new Cpu(bus, memory, timer, interrupt);
+    bus = new Bus(&cartridge, memory);
+    cpu = new Cpu(bus);
 
-    if (!bios.empty())
-        memory->SetBios(bios);
-    memory->SetRom(cartridge.GetRom());
-    memory->Reset();
-
-    workThread = std::thread(&Emulator::ThreadFunc, this);*/
+    workThread = std::thread(&Emulator::ThreadFunc, this);
 
     return true;
 }
@@ -109,6 +100,8 @@ void Emulator::ThreadFunc()
 {
     quit = false;
 
+    int i = 0;
+
     try
     {
         while (!quit)
@@ -117,6 +110,9 @@ void Emulator::ThreadFunc()
                 cpu->Cycle();
             else
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+            if (i++ > 1000)
+                quit = true;
         }
     }
     catch (const std::exception &e)

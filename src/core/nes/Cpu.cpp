@@ -14,13 +14,15 @@ namespace Nes
 Cpu::Cpu(Bus *bus) :
     bus(bus)
 {
-
+    Reset();
 }
 
 
 void Cpu::Reset()
 {
-
+    reg = Registers();
+    // Start at the reset vector.
+    reg.pc = PtrRead16(0xFFFC);
 }
 
 

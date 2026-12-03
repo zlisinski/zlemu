@@ -48,7 +48,6 @@ protected:
 
     std::thread workThread;
 
-    std::vector<uint8_t> bios;
     Cartridge cartridge;
 
     Bus *bus = nullptr;

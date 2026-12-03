@@ -30,6 +30,8 @@ public:
 
 protected:
     void OpenRom(QString filename, bool saveToRecent = true);
+    void OpenNesRom(const QString &filename);
+    void OpenSmsRom(const QString &filename);
     void UpdateRecentFile(const QString &filename);
     void UpdateRecentFilesActions();
 
@@ -64,6 +66,14 @@ protected:
     QHash<Qt::Key, Buttons::Button> keyboardBindings;
     QHash<QGamepadManager::GamepadButton, Buttons::Button> gamepadBindings;
     QGamepad *gamepad = nullptr;
+
+    enum class ESystems
+    {
+        None,
+        Nes,
+        Sms
+    };
+    ESystems currentSystem = ESystems::None;
 
 signals:
     void SignalFrameReady();

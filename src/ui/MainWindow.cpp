@@ -4,6 +4,8 @@
 #include <QLabel>
 #include <QMenuBar>
 #include <QStatusBar>
+
+#include <core/nes/Emulator.h>
 #include <core/sms/Emulator.h>
 
 #include "LogWindow.h"
@@ -49,8 +51,6 @@ MainWindow::MainWindow(QWidget *parent) :
 
     fpsTimer.start();
     frameCapTimer.start();
-
-    emulator = new Sms::Emulator(this);
 
     connect(this, &MainWindow::SignalFrameReady, this, &MainWindow::onFrameReady, Qt::QueuedConnection);
 }
@@ -126,38 +126,93 @@ void MainWindow::OpenRom(QString filename, bool saveToRecent)
         if (saveToRecent)
             UpdateRecentFile(filename);
 
-        if (settings.sms.biosEnabled)
+        // TODO: Add menu items to open roms for each system, so it's not limited to specific filename extensions.
+        if (filename.endsWith(".nes"))
+            OpenNesRom(filename);
+        else if (filename.endsWith(".sms"))
+            OpenSmsRom(filename);
+        else
         {
-            QFile file(settings.sms.biosFilename);
-            if (!file.open(QIODevice::ReadOnly))
-            {
-                UiUtils::MessageBox("Error opening bios file " + settings.sms.biosFilename);
-                return;
-            }
-            QByteArray byteArray = file.readAll();
-            file.close();
-            emulator->SetBios(std::vector<uint8_t>(byteArray.begin(), byteArray.end()));
+            UiUtils::MessageBox("Unknown Rom type");
+            return;
         }
+    }
+}
 
-        QFile file(filename);
+
+void MainWindow::OpenNesRom(const QString &filename)
+{
+    if (emulator)
+        emulator->EndEmulation();
+
+    if (currentSystem != ESystems::Nes)
+    {
+        delete emulator;
+        emulator = new Nes::Emulator(this);
+    }
+
+    QFile file(filename);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        UiUtils::MessageBox("Error opening rom file " + filename);
+        return;
+    }
+    QByteArray byteArray = file.readAll();
+    file.close();
+    emulator->SetRom(std::vector<uint8_t>(byteArray.begin(), byteArray.end()));
+
+    if (!emulator->StartEmulation())
+    {
+        UiUtils::MessageBox("Error starting emulation");
+        return;
+    }
+
+    setWindowTitle("ZLEMU - NES - " + filename);
+}
+
+
+void MainWindow::OpenSmsRom(const QString &filename)
+{
+    if (emulator)
+        emulator->EndEmulation();
+
+    if (currentSystem != ESystems::Sms)
+    {
+        delete emulator;
+        emulator = new Sms::Emulator(this);
+    }
+
+    if (settings.sms.biosEnabled)
+    {
+        QFile file(settings.sms.biosFilename);
         if (!file.open(QIODevice::ReadOnly))
         {
-            UiUtils::MessageBox("Error opening rom file " + filename);
+            UiUtils::MessageBox("Error opening bios file " + settings.sms.biosFilename);
             return;
         }
         QByteArray byteArray = file.readAll();
         file.close();
-        emulator->SetRom(std::vector<uint8_t>(byteArray.begin(), byteArray.end()));
-        emulator->SetRegion(settings.sms.region);
-
-        if (!emulator->StartEmulation())
-        {
-            UiUtils::MessageBox("Error starting emulation");
-            return;
-        }
-
-        setWindowTitle("ZLEMU - " + filename);
+        emulator->SetBios(std::vector<uint8_t>(byteArray.begin(), byteArray.end()));
     }
+
+    QFile file(filename);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        UiUtils::MessageBox("Error opening rom file " + filename);
+        return;
+    }
+    QByteArray byteArray = file.readAll();
+    file.close();
+    emulator->SetRom(std::vector<uint8_t>(byteArray.begin(), byteArray.end()));
+    emulator->SetRegion(settings.sms.region);
+
+    if (!emulator->StartEmulation())
+    {
+        UiUtils::MessageBox("Error starting emulation");
+        return;
+    }
+
+    setWindowTitle("ZLEMU - SMS - " + filename);
 }
 
 
@@ -184,7 +239,7 @@ void MainWindow::UpdateRecentFilesActions()
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
     Buttons::Button button = keyboardBindings.value(static_cast<Qt::Key>(event->key()), Buttons::Button::eButtonNone);
-    if (button != Buttons::Button::eButtonNone)
+    if (emulator && button != Buttons::Button::eButtonNone)
         emulator->ButtonPressed(button);
     else
         QMainWindow::keyPressEvent(event);
@@ -194,7 +249,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
 void MainWindow::keyReleaseEvent(QKeyEvent *event)
 {
     Buttons::Button button = keyboardBindings.value(static_cast<Qt::Key>(event->key()), Buttons::Button::eButtonNone);
-    if (button != Buttons::Button::eButtonNone)
+    if (emulator && button != Buttons::Button::eButtonNone)
         emulator->ButtonReleased(button);
     else
         QMainWindow::keyReleaseEvent(event);
@@ -353,7 +408,7 @@ void MainWindow::SetupGamepad()
             Q_UNUSED(deviceId);
             Q_UNUSED(value);
             Buttons::Button button = gamepadBindings.value(gamepadButton, Buttons::Button::eButtonNone);
-            if (button != Buttons::Button::eButtonNone)
+            if (emulator && button != Buttons::Button::eButtonNone)
                 emulator->ButtonPressed(button);
         });
     connect(QGamepadManager::instance(), &QGamepadManager::gamepadButtonReleaseEvent, this,
@@ -361,7 +416,7 @@ void MainWindow::SetupGamepad()
         {
             Q_UNUSED(deviceId);
             Buttons::Button button = gamepadBindings.value(gamepadButton, Buttons::Button::eButtonNone);
-            if (button != Buttons::Button::eButtonNone)
+            if (emulator && button != Buttons::Button::eButtonNone)
                 emulator->ButtonReleased(button);
         });
 }
