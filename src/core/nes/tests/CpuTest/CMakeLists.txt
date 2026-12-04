@@ -14,6 +14,7 @@ add_executable(NesCpuTest
     CpuTest.cpp
     ../CommonMocks/Bus.cpp
     ../CommonMocks/Memory.cpp
+    ../CommonMocks/Timer.cpp
     ../../Cpu.cpp
     ../../../Logger.cpp
     ../../../Utils.cpp

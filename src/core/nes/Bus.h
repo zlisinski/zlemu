@@ -9,11 +9,12 @@ namespace Nes
 
 class Cartridge;
 class Memory;
+class Ppu;
 
 class Bus
 {
 public:
-    Bus(Cartridge *cartridge, Memory *memory);
+    Bus(Cartridge *cartridge, Memory *memory, Ppu *ppu);
     ~Bus() = default;
 
     uint8_t Read(uint16_t address);
@@ -22,6 +23,7 @@ public:
 protected:
     Cartridge *cartridge = nullptr;
     Memory *memory = nullptr;
+    Ppu *ppu = nullptr;
 };
 
 

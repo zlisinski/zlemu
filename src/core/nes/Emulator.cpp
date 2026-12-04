@@ -51,8 +51,11 @@ bool Emulator::StartEmulation()
     EndEmulation();
 
     memory = new Memory();
-    bus = new Bus(&cartridge, memory);
-    cpu = new Cpu(bus);
+    interrupt = new Interrupt();
+    ppu = new Ppu(interrupt, displayInterface);
+    timer = new Timer(ppu);
+    bus = new Bus(&cartridge, memory, ppu);
+    cpu = new Cpu(bus, interrupt, timer);
 
     workThread = std::thread(&Emulator::ThreadFunc, this);
 
@@ -100,8 +103,6 @@ void Emulator::ThreadFunc()
 {
     quit = false;
 
-    int i = 0;
-
     try
     {
         while (!quit)
@@ -110,9 +111,6 @@ void Emulator::ThreadFunc()
                 cpu->Cycle();
             else
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
-
-            if (i++ > 1000)
-                quit = true;
         }
     }
     catch (const std::exception &e)

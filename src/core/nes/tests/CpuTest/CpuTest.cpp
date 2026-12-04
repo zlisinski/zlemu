@@ -9,9 +9,11 @@
 // Include the mocks first so they override subsequent includes.
 #include "../CommonMocks/Bus.h"
 #include "../CommonMocks/Memory.h"
+#include "../CommonMocks/Timer.h"
 
 #include "../TestLogger.h"
 #include "../../Cpu.h"
+#include "../../Interrupt.h"
 #include "TestOpcodes.h"
 
 
@@ -24,7 +26,7 @@ const QString JSON_PATH = "./test_data/65x02/nes6502/v1/";
 class CpuEx : public Cpu
 {
 public:
-    CpuEx(Bus *bus) : Cpu(bus) {}
+    CpuEx(Bus *bus, Interrupt *interrupt, Timer *timer) : Cpu(bus, interrupt, timer) {}
     ~CpuEx() = default;
 
     using Cpu::reg;
@@ -39,10 +41,9 @@ protected:
     {
         memory = new Memory();
         bus = new Bus(memory);
-        //interrupt = new Interrupt();
-        //timer = new Timer(nullptr);
-        //cpu = new CpuEx(bus, memory, timer, interrupt);
-        cpu = new CpuEx(bus);
+        interrupt = new Interrupt();
+        timer = new Timer(nullptr);
+        cpu = new CpuEx(bus, interrupt, timer);
     }
 
     ~CpuTest() override
@@ -57,8 +58,8 @@ protected:
     Bus *bus;
     CpuEx *cpu;
     Memory *memory;
-    //Timer *timer;
-    //Interrupt *interrupt;
+    Timer *timer;
+    Interrupt *interrupt;
     //TestLogger logger;
 };
 

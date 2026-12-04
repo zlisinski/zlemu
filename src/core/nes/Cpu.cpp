@@ -6,13 +6,17 @@
 #include "Bus.h"
 #include "Cpu.h"
 #include "CpuOpcodes.h"
+#include "Interrupt.h"
+#include "Timer.h"
 
 
 namespace Nes
 {
 
-Cpu::Cpu(Bus *bus) :
-    bus(bus)
+Cpu::Cpu(Bus *bus, Interrupt *interrupt, Timer *timer) :
+    bus(bus),
+    interrupt(interrupt),
+    timer(timer)
 {
     Reset();
 }
@@ -513,11 +517,31 @@ inline void Cpu::ReadArgsAndLog(uint8_t opcode)
 }
 
 
+void Cpu::CheckInterrupt()
+{
+    if (interrupt->IsNmi() || (!reg.flags.i && interrupt->IsIrq()))
+    {
+        const uint32_t vectors[] = {0xFFFE, 0xFFFA}; // IRQ, NMI
+        Push16(reg.pc);
+        Push8(reg.p);
+        reg.flags.i = 1;
+        reg.pc = PtrRead16(vectors[interrupt->IsNmi()]);
+
+        if (interrupt->IsNmi())
+            interrupt->ClearNmi();
+        else if (interrupt->IsIrq())
+            interrupt->ClearIrq();
+    }
+}
+
+
 void Cpu::Cycle()
 {
     operandCount = 0;
     cycles = 0;
     extraCycles = 0;
+
+    CheckInterrupt();
 
     uint8_t opcode = FetchOpcode();
 
@@ -899,6 +923,8 @@ void Cpu::Cycle()
         default:
             NotYetImplemented(opcode);
     }
+
+    timer->AddCycles(cycles);
 }
 
 
