@@ -42,6 +42,7 @@ LogWindow::LogWindow(QWidget *parent) :
     ui->chkCpu->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eCpu));
     ui->chkDisplay->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eDisplay));
     ui->chkMemory->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eMemory));
+    ui->chkBus->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eBus));
     ui->chkInput->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eInput));
     ui->chkTimer->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eTimer));
     ui->chkInterrupt->setChecked(traceLevel & static_cast<uint32_t>(TraceLogLevel::eInterrupt));
@@ -115,6 +116,7 @@ void LogWindow::SetTraceCheckboxEnabled(bool enable)
     ui->chkCpu->setEnabled(enable);
     ui->chkDisplay->setEnabled(enable);
     ui->chkMemory->setEnabled(enable);
+    ui->chkBus->setEnabled(enable);
     ui->chkInput->setEnabled(enable);
     ui->chkTimer->setEnabled(enable);
     ui->chkInterrupt->setEnabled(enable);
@@ -196,6 +198,12 @@ void LogWindow::on_chkDisplay_clicked(bool checked)
 void LogWindow::on_chkMemory_clicked(bool checked)
 {
     SetTraceLevel(TraceLogLevel::eMemory, checked);
+}
+
+
+void LogWindow::on_chkBus_clicked(bool checked)
+{
+    SetTraceLevel(TraceLogLevel::eBus, checked);
 }
 
 

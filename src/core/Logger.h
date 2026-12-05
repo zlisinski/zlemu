@@ -28,6 +28,7 @@ enum class TraceLogLevel : uint32_t
     eTimer = 0x10,
     eInterrupt = 0x20,
     eAudio = 0x40,
+    eBus = 0x80,
 };
 
 
@@ -123,6 +124,7 @@ private:
 #define LogTimer(...)     do {if (Logger::IsTraceLevel(TraceLogLevel::eTimer))     Logger::TraceLog("Timer:    ", __VA_ARGS__);} while (0)
 #define LogInterrupt(...) do {if (Logger::IsTraceLevel(TraceLogLevel::eInterrupt)) Logger::TraceLog("Int:      ", __VA_ARGS__);} while (0)
 #define LogAudio(...)     do {if (Logger::IsTraceLevel(TraceLogLevel::eAudio))     Logger::TraceLog("Audio:    ", __VA_ARGS__);} while (0)
+#define LogBus(...)       do {if (Logger::IsTraceLevel(TraceLogLevel::eBus))       Logger::TraceLog("Bus:      ", __VA_ARGS__);} while (0)
 
 
 #endif

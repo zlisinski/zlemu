@@ -32,6 +32,8 @@ protected:
 
     uint16_t vPosition = 0;
     uint16_t hPosition = 0;
+    bool isRendering = false;
+    bool isBeforeFirstVblank = true;
 
     uint8_t regPpuCtrl = 0;   //0x2000
     uint8_t regPpuMask = 0;   //0x2001
@@ -43,7 +45,35 @@ protected:
     uint8_t regPpuData = 0;   //0x2007
     uint8_t regOamDma = 0;    //0x4014
 
-    uint8_t openBusValue = 0x00;
+    // Used for open bus values
+    uint8_t dataBusValue = 0x00;
+
+    // PPUCTRL
+    uint16_t nametableBaseAddr = 0x2000;
+    uint8_t vramAddrInc = 1;
+    uint16_t oamBaseAddr = 0x0000;
+    uint16_t bgBaseAddr = 0x0000;
+    uint8_t spriteHeight = 8;
+    bool enableVBlankNmi = false;
+
+    // PPUMASK
+    bool enableGrayscale = false;
+    bool enableLeftColumnBg = false;
+    bool enableLeftColumSprites = false;
+    bool enableBg = false;
+    bool enableSprites = false;
+    bool boostRed = false;
+    bool boostGreen = false;
+    bool boostBlue = false;
+
+    // PPUSCROLL
+    uint8_t xScroll = 0;
+    uint8_t yScroll = 0;
+
+    // PPUADDR
+    uint16_t vramAddr = 0x0000;
+
+    bool writeLatch = false;
 
     Interrupt *interrupt = nullptr;
     DisplayInterface *displayInterface = nullptr;

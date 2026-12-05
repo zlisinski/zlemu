@@ -521,6 +521,8 @@ void Cpu::CheckInterrupt()
 {
     if (interrupt->IsNmi() || (!reg.flags.i && interrupt->IsIrq()))
     {
+        LogCpu("Processing %s", interrupt->IsNmi() ? "NMI" : "IRQ");
+
         const uint32_t vectors[] = {0xFFFE, 0xFFFA}; // IRQ, NMI
         Push16(reg.pc);
         Push8(reg.p);

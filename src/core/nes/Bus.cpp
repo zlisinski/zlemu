@@ -33,13 +33,22 @@ uint8_t Bus::Read(uint16_t address)
 void Bus::Write(uint16_t address, uint8_t value)
 {
     if (address < 0x2000)
+    {
         memory->Write(address, value);
+        return;
+    }
 
     if (address < 0x4000)
+    {
         ppu->WriteRegister(address, value);
+        return;
+    }
 
     if (address >= 0x8000)
+    {
         cartridge->Write(address, value);
+        return;
+    }
 }
 
 
