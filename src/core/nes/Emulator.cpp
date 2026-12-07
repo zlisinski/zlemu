@@ -52,7 +52,7 @@ bool Emulator::StartEmulation()
 
     memory = new Memory();
     interrupt = new Interrupt();
-    ppu = new Ppu(interrupt, displayInterface);
+    ppu = new Ppu(&cartridge, interrupt, displayInterface);
     timer = new Timer(ppu);
     bus = new Bus(&cartridge, memory, ppu);
     cpu = new Cpu(bus, interrupt, timer);

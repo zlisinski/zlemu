@@ -79,7 +79,14 @@ uint8_t Cartridge::ReadChr(uint16_t address) const
 }
 
 
-void Cartridge::Write(uint16_t address, uint8_t data)
+void Cartridge::WritePrg(uint16_t address, uint8_t data)
+{
+    (void)address;
+    (void)data;
+}
+
+
+void Cartridge::WriteChr(uint16_t address, uint8_t data)
 {
     (void)address;
     (void)data;

@@ -17,7 +17,8 @@ public:
 
     uint8_t ReadPrg(uint16_t address) const;
     uint8_t ReadChr(uint16_t address) const;
-    void Write(uint16_t address, uint8_t data);
+    void WritePrg(uint16_t address, uint8_t data);
+    void WriteChr(uint16_t address, uint8_t data);
 
     bool IsLoaded() const {return isLoaded;}
 

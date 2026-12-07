@@ -2,13 +2,16 @@
 #include <core/Logger.h>
 
 #include "Ppu.h"
+
+#include "Cartridge.h"
 #include "Interrupt.h"
 
 
 namespace Nes
 {
 
-Ppu::Ppu(Interrupt *interrupt, DisplayInterface *displayInterface) :
+Ppu::Ppu(Cartridge *cartridge, Interrupt *interrupt, DisplayInterface *displayInterface) :
+    cartridge(cartridge),
     interrupt(interrupt),
     displayInterface(displayInterface)
 {
@@ -62,10 +65,30 @@ uint8_t Ppu::ReadRegister(uint16_t address)
 
         case 0x04: // OAMDATA
             dataBusValue = oam[regOamAddr];
+            // oamAddr is not incremented on reads.
             break;
 
         case 0x07: // VRAMDATA
             dataBusValue = vram[vramAddr];
+
+            if (vramAddr < NAMETABLE_START_ADDR)
+            {
+                LogDisplay("Redirecting read to cartridge");
+                dataBusValue = cartridge->ReadChr(vramAddr & PATTERNTABLE_SIZE_MASK);
+            }
+            else if (vramAddr < PALETTE_START_ADDR)
+            {
+                // TODO: Handle extra nametables on cartridge.
+                dataBusValue = vram[vramAddr & VRAM_SIZE_MASK];
+                LogDisplay("Read %02X from vram[%04X]", dataBusValue, (vramAddr & VRAM_SIZE_MASK));
+            }
+            else
+            {
+                dataBusValue = cram[vramAddr & CRAM_SIZE_MASK];
+                LogDisplay("Read %02X from cram[%02X]", dataBusValue, (vramAddr & CRAM_SIZE_MASK));
+            }
+
+            vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
             break;
 
         default:
@@ -95,7 +118,7 @@ void Ppu::WriteRegister(uint16_t address, uint8_t value)
 
             regPpuCtrl = value;
 
-            nametableBaseAddr = 0x2000 | ((value & 0x03) << 10);
+            nametableBaseAddr = NAMETABLE_START_ADDR | ((value & 0x03) << 10);
             vramAddrInc = Bytes::TestBit<2>(value) ? 32 : 1;
             oamBaseAddr = Bytes::GetBit<3>(value) << 12;
             bgBaseAddr = Bytes::GetBit<4>(value) << 12;
@@ -181,9 +204,24 @@ void Ppu::WriteRegister(uint16_t address, uint8_t value)
             break;
 
         case 0x07: // PPUDATA
-            vram[vramAddr] = value;
-            LogDisplay("Wrote %02X to vram[%05X]", value, vramAddr);
-            vramAddr = (vramAddr + vramAddrInc) & 0x3FFF;
+            if (vramAddr < NAMETABLE_START_ADDR)
+            {
+                LogDisplay("Redirecting write to cartridge");
+                cartridge->WriteChr(vramAddr & PATTERNTABLE_SIZE_MASK, value);
+            }
+            else if (vramAddr < PALETTE_START_ADDR)
+            {
+                // TODO: Handle extra nametables on cartridge.
+                vram[vramAddr & VRAM_SIZE_MASK] = value;
+                LogDisplay("Wrote %02X to vram[%04X]", value, (vramAddr & VRAM_SIZE_MASK));
+            }
+            else
+            {
+                cram[vramAddr & CRAM_SIZE_MASK] = value;
+                LogDisplay("Wrote %02X to cram[%02X]", value, (vramAddr & CRAM_SIZE_MASK));
+            }
+
+            vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
             break;
     }
 }

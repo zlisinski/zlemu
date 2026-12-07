@@ -10,12 +10,13 @@ class DisplayInterface;
 namespace Nes
 {
 
+class Cartridge;
 class Interrupt;
 
 class Ppu
 {
 public:
-    Ppu(Interrupt *interrupt, DisplayInterface *displayInterface);
+    Ppu(Cartridge *cartridge, Interrupt *interrupt, DisplayInterface *displayInterface);
 
     void Run(uint32_t masterClocks);
 
@@ -23,9 +24,28 @@ public:
     void WriteRegister(uint16_t address, uint8_t value);
 
 protected:
-    std::array<uint8_t, 0x800> vram = {};
-    std::array<uint8_t, 0x20> cram = {};
-    std::array<uint8_t, 0x100> oam = {};
+    constexpr static size_t PPU_ADDR_MASK = 0x3FFF;
+
+    constexpr static size_t PATTERNTABLE_START_ADDR = 0;
+    constexpr static size_t PATTERNTABLE_SIZE = 0x2000;
+    constexpr static size_t PATTERNTABLE_SIZE_MASK = 0x1FFF;
+
+    constexpr static size_t NAMETABLE_START_ADDR = 0x2000;
+    constexpr static size_t NAMETABLE_SIZE = 0x1000;
+    constexpr static size_t NAMETABLE_SIZE_MASK = 0x0FFF;
+
+    constexpr static size_t PALETTE_START_ADDR = 0x3F00;
+
+    constexpr static size_t VRAM_SIZE = 0x0800;
+    constexpr static size_t VRAM_SIZE_MASK = 0x07FF;
+    constexpr static size_t CRAM_SIZE = 0x20;
+    constexpr static size_t CRAM_SIZE_MASK = 0x1F;
+    constexpr static size_t OAM_SIZE = 0x100;
+    constexpr static size_t OAM_SIZE_MASK = 0xFF;
+
+    std::array<uint8_t, VRAM_SIZE> vram = {};
+    std::array<uint8_t, CRAM_SIZE> cram = {};
+    std::array<uint8_t, OAM_SIZE> oam = {};
     std::array<uint32_t, 256 * 240> frameBuffer = {};
 
     uint16_t mclks = 0;
@@ -75,6 +95,7 @@ protected:
 
     bool writeLatch = false;
 
+    Cartridge *cartridge = nullptr;
     Interrupt *interrupt = nullptr;
     DisplayInterface *displayInterface = nullptr;
 };
