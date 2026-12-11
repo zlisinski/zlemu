@@ -24,6 +24,11 @@ public:
     void WriteRegister(uint16_t address, uint8_t value);
 
 protected:
+    void IncrementXScroll();
+    void IncrementYScroll();
+    uint8_t GetPixelColor(uint16_t tile, uint8_t x, uint8_t y) const;
+    void DrawScanline(uint16_t scanline);
+
     constexpr static size_t PPU_ADDR_MASK = 0x3FFF;
 
     constexpr static size_t PATTERNTABLE_START_ADDR = 0;
@@ -50,8 +55,8 @@ protected:
 
     uint16_t mclks = 0;
 
-    uint16_t vPosition = 0;
-    uint16_t hPosition = 0;
+    uint16_t dot = 0;
+    uint16_t scanline = 0;
     bool isRendering = false;
     bool isBeforeFirstVblank = true;
 
@@ -90,10 +95,12 @@ protected:
     uint8_t xScroll = 0;
     uint8_t yScroll = 0;
 
-    // PPUADDR
-    uint16_t vramAddr = 0x0000;
-
-    bool writeLatch = false;
+    // Internal Registers
+    uint16_t vramAddr = 0;     // v
+    uint16_t tempVramAddr = 0; // t
+    uint8_t fineScroll = 0;    // x
+    bool writeLatch = false;   // w
+    uint8_t vramReadBuffer = 0;
 
     Cartridge *cartridge = nullptr;
     Interrupt *interrupt = nullptr;
