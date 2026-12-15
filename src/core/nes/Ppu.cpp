@@ -265,7 +265,14 @@ void Ppu::WriteRegister(uint16_t address, uint8_t value)
             }
             else
             {
-                cram[vramAddr & CRAM_SIZE_MASK] = value;
+                // Writes to entry 0 in either palette get mirrored.
+                if ((vramAddr & 0x0F) == 0)
+                {
+                    cram[0] = value;
+                    cram[0x10] = value;
+                }
+                else
+                    cram[vramAddr & CRAM_SIZE_MASK] = (value & 0x3F);
                 LogDisplay("Wrote %02X to cram[%02X]", value, (vramAddr & CRAM_SIZE_MASK));
             }
 
@@ -335,13 +342,18 @@ void Ppu::DrawScanline(uint16_t scanline)
         uint8_t tile = vram[tileAddr & NAMETABLE_SIZE_MASK];
         uint8_t attr = vram[attrAddr & NAMETABLE_SIZE_MASK];
 
-        uint8_t shift = ((vramAddr >> 4) & 0x04) | (vramAddr & 0x02);
-        uint8_t highBits = ((attr >> shift) & 0x03) << 2;
+        uint8_t cramIndex = GetPixelColor(tile, xOffset, yOffset);
 
-        uint8_t colorIndex = highBits | GetPixelColor(tile, xOffset, yOffset);
-        uint8_t color = cram[colorIndex];
+        // If the low bits are 0, we don't care about the high bits, since it will be the backdrop color.
+        if (cramIndex != 0)
+        {
+            uint8_t shift = ((vramAddr >> 4) & 0x04) | (vramAddr & 0x02);
+            uint8_t highBits = ((attr >> shift) & 0x03) << 2;
+            cramIndex = highBits | cramIndex;
+        }
+        uint8_t colorIndex = cram[cramIndex];
 
-        frameBuffer[(scanline * 256) + i] = ColorTable[color];
+        frameBuffer[(scanline * 256) + i] = ColorTable[colorIndex];
 
         if (xOffset == 7)
             IncrementXScroll();
