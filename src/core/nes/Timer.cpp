@@ -17,7 +17,7 @@ void Timer::AddCycles(uint32_t cycles)
     counter += cycles;
 
     // The PPU runs 3 cycles for each CPU cycle.
-    ppu->Run(cycles * 3);
+    ppu->Run(cycles * 12);
 }
 
 

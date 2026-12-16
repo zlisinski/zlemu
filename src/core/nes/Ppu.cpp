@@ -47,20 +47,23 @@ void Ppu::Run(uint32_t masterClocks)
 
         if (dot == 256)
         {
-            if (scanline < 240)
-                DrawScanline(scanline);
+            if (IsRendering())
+            {
+                if (scanline < 240)
+                    DrawScanline(scanline);
 
-            if (enableBg || enableSprites)
                 IncrementYScroll();
+            }
         }
         else if (dot == 257)
         {
-            if (enableBg || enableSprites)
+            if (IsRendering())
                 vramAddr = (vramAddr & ~0x041F) | (tempVramAddr & 0x041F);
         }
         else if (dot >= 280 && dot <= 304 && scanline == 261)
         {
-            vramAddr = (vramAddr & ~0x7BE0) | (tempVramAddr & 0x7BE0);
+            if (IsRendering())
+                vramAddr = (vramAddr & ~0x7BE0) | (tempVramAddr & 0x7BE0);
         }
         else if (dot == 341)
         {
@@ -82,11 +85,14 @@ void Ppu::Run(uint32_t masterClocks)
 
                 displayInterface->FrameReady(frameBuffer);
             }
+            else if (scanline == 261)
+            {
+                isRendering = true;
+            }
             else if (scanline == 262)
             {
                 scanline = 0;
                 regPpuStatus = 0;
-                isRendering = true;
             }
         }
     }
@@ -131,7 +137,13 @@ uint8_t Ppu::ReadRegister(uint16_t address)
                 LogDisplay("Read %02X from cram[%02X]", dataBusValue, (vramAddr & CRAM_SIZE_MASK));
             }
 
-            vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
+            if (IsRendering())
+            {
+                IncrementXScroll();
+                IncrementYScroll();
+            }
+            else
+                vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
             break;
 
         default:

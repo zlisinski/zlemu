@@ -24,6 +24,7 @@ public:
     void WriteRegister(uint16_t address, uint8_t value);
 
 protected:
+    bool IsRendering() const {return isRendering && (enableBg || enableSprites);}
     void IncrementXScroll();
     void IncrementYScroll();
     uint8_t GetPixelColor(uint16_t tile, uint8_t x, uint8_t y) const;
