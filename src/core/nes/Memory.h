@@ -25,7 +25,10 @@ public:
     }
 
 protected:
-    std::array<uint8_t, 0x10000> memory = {0};
+    constexpr static size_t RAM_SIZE = 0x0800;
+    constexpr static size_t RAM_SIZE_MASK = 0x07FF;
+
+    std::array<uint8_t, RAM_SIZE> memory = {0};
 };
 
 
