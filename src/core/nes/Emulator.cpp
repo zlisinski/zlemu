@@ -4,6 +4,7 @@
 #include <core/Logger.h>
 #include "Bus.h"
 #include "Cpu.h"
+#include "Dma.h"
 #include "Emulator.h"
 #include "Input.h"
 #include "Interrupt.h"
@@ -53,9 +54,12 @@ bool Emulator::StartEmulation()
     memory = new Memory();
     interrupt = new Interrupt();
     ppu = new Ppu(&cartridge, interrupt, displayInterface);
-    timer = new Timer(ppu);
-    bus = new Bus(&cartridge, memory, ppu);
-    cpu = new Cpu(bus, interrupt, timer);
+    dma = new Dma(ppu);
+    timer = new Timer(dma, ppu);
+    bus = new Bus(&cartridge, dma, memory, ppu);
+    cpu = new Cpu(bus, dma, interrupt, timer);
+
+    dma->SetBus(bus);
 
     workThread = std::thread(&Emulator::ThreadFunc, this);
 
@@ -120,6 +124,7 @@ void Emulator::ThreadFunc()
 
     delete bus;
     delete cpu;
+    delete dma;
     delete input;
     delete interrupt;
     delete memory;
@@ -127,6 +132,7 @@ void Emulator::ThreadFunc()
     delete timer;
     bus = nullptr;
     cpu = nullptr;
+    dma = nullptr;
     input = nullptr;
     interrupt = nullptr;
     memory = nullptr;

@@ -6,6 +6,7 @@
 #include "Bus.h"
 #include "Cpu.h"
 #include "CpuOpcodes.h"
+#include "Dma.h"
 #include "Interrupt.h"
 #include "Timer.h"
 
@@ -13,8 +14,9 @@
 namespace Nes
 {
 
-Cpu::Cpu(Bus *bus, Interrupt *interrupt, Timer *timer) :
+Cpu::Cpu(Bus *bus, Dma *dma, Interrupt *interrupt, Timer *timer) :
     bus(bus),
+    dma(dma),
     interrupt(interrupt),
     timer(timer)
 {
@@ -542,6 +544,14 @@ void Cpu::Cycle()
     operandCount = 0;
     cycles = 0;
     extraCycles = 0;
+
+    if (dma->IsDmaInProgress())
+    {
+        cycles = 2;
+        LogCpu("CPU halted while DMA in progress");
+        timer->AddCycles(cycles);
+        return;
+    }
 
     CheckInterrupt();
 

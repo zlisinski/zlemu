@@ -45,6 +45,7 @@ private slots:
     void on_chkDisplay_clicked(bool checked);
     void on_chkMemory_clicked(bool checked);
     void on_chkBus_clicked(bool checked);
+    void on_chkDma_clicked(bool checked);
     void on_chkInput_clicked(bool checked);
     void on_chkTimer_clicked(bool checked);
     void on_chkInterrupt_clicked(bool checked);

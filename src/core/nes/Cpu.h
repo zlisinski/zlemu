@@ -7,6 +7,7 @@ namespace Nes
 {
 
 class Bus;
+class Dma;
 class Interrupt;
 class Timer;
 struct OpcodeInfo;
@@ -59,7 +60,7 @@ struct Registers
 class Cpu
 {
 public:
-    Cpu(Bus *bus, Interrupt *interrupt, Timer *timer);
+    Cpu(Bus *bus, Dma *dma, Interrupt *interrupt, Timer *timer);
 
     void Reset();
     void Cycle();
@@ -144,6 +145,7 @@ protected:
     uint8_t extraCycles = 0;
 
     Bus *bus = nullptr;
+    Dma *dma = nullptr;
     Interrupt *interrupt = nullptr;
     Timer *timer = nullptr;
 };

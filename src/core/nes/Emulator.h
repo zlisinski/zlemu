@@ -17,6 +17,7 @@ namespace Nes
 
 class Bus;
 class Cpu;
+class Dma;
 class Input;
 class Interrupt;
 class Memory;
@@ -53,6 +54,7 @@ protected:
     Bus *bus = nullptr;
     Buttons buttons;
     Cpu *cpu = nullptr;
+    Dma *dma = nullptr;
     Input *input = nullptr;
     Interrupt *interrupt = nullptr;
     Memory *memory = nullptr;

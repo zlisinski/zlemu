@@ -2,6 +2,7 @@
 #include <core/Logger.h>
 #include "Bus.h"
 #include "Cartridge.h"
+#include "Dma.h"
 #include "Memory.h"
 #include "Ppu.h"
 
@@ -9,8 +10,9 @@ namespace Nes
 {
 
 
-Bus::Bus(Cartridge *cartridge, Memory *memory, Ppu *ppu) :
+Bus::Bus(Cartridge *cartridge, Dma *dma, Memory *memory, Ppu *ppu) :
     cartridge(cartridge),
+    dma(dma),
     memory(memory),
     ppu(ppu)
 {
@@ -46,6 +48,12 @@ void Bus::Write(uint16_t address, uint8_t value)
     if (address < 0x4000)
     {
         ppu->WriteRegister(address, value);
+        return;
+    }
+
+    if (address == 0x4014)
+    {
+        dma->RequestOamDma(value);
         return;
     }
 
