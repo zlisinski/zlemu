@@ -21,6 +21,7 @@ public:
     void WriteChr(uint16_t address, uint8_t data);
 
     bool IsLoaded() const {return isLoaded;}
+    bool IsHorizontalNametable() const {return horizontalNametable;}
 
     const std::vector<uint8_t> &GetRom() const {return rom;}
 

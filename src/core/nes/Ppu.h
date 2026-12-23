@@ -2,6 +2,7 @@
 #define ZLEMU_CORE_NES_PPU_H
 
 #include <array>
+#include <string>
 
 #include <core/Zlemu.h>
 
@@ -23,12 +24,19 @@ public:
     uint8_t ReadRegister(uint16_t address);
     void WriteRegister(uint16_t address, uint8_t value);
 
+    uint16_t GetScanline() const {return scanline;}
+    uint16_t GetDot() const {return dot;}
+
 protected:
     bool IsRendering() const {return isRendering && (enableBg || enableSprites);}
+    uint16_t MapNameTableAddress(uint16_t address) const;
     void IncrementXScroll();
     void IncrementYScroll();
-    uint8_t GetPixelColor(uint16_t tile, uint8_t x, uint8_t y) const;
-    void DrawScanline(uint16_t scanline);
+    void LoadNextSprites();
+    void FetchNextTile();
+    uint8_t GetBgPixelColor() const;
+    uint8_t GetSpritePixelColor(uint8_t x, uint8_t y) const;
+    void DrawBackground(uint8_t x, uint8_t y);
 
     constexpr static size_t PPU_ADDR_MASK = 0x3FFF;
 
@@ -102,6 +110,25 @@ protected:
     uint8_t fineScroll = 0;    // x
     bool writeLatch = false;   // w
     uint8_t vramReadBuffer = 0;
+
+    uint16_t bgShiftLow = 0;
+    uint16_t bgShiftHigh = 0;
+    uint16_t paletteShiftLow = 0;
+    uint16_t paletteShiftHigh = 0;
+
+    const bool isHorizontalNametable = false;
+
+    struct Sprite
+    {
+        uint8_t y = 0xFF;
+        uint8_t tile = 0xFF;
+        uint8_t attr = 0xFF;
+        uint8_t x = 0xFF;
+    };
+    std::array<Sprite, 8> sprites = {};
+    uint8_t spriteCount = 0;
+
+    bool isSprite0OnLine = false;
 
     Cartridge *cartridge = nullptr;
     Interrupt *interrupt = nullptr;

@@ -24,6 +24,7 @@ static constexpr uint32_t ColorTable[] = {
 
 
 Ppu::Ppu(Cartridge *cartridge, Interrupt *interrupt, DisplayInterface *displayInterface) :
+    isHorizontalNametable(cartridge->IsHorizontalNametable()),
     cartridge(cartridge),
     interrupt(interrupt),
     displayInterface(displayInterface)
@@ -40,18 +41,16 @@ void Ppu::Run(uint32_t masterClocks)
 
     for (int i = 0; i < dotDiff; i++)
     {
-        dot++;
-
-        if (dot < 256)
-            continue;
-
-        if (dot == 256)
+        if (dot < 256 && scanline < 240)
+        {
+            if (IsRendering())
+                DrawBackground(dot, scanline);
+        }
+        else if (dot == 256)
         {
             if (IsRendering())
             {
-                if (scanline < 240)
-                    DrawScanline(scanline);
-
+                LoadNextSprites();
                 IncrementYScroll();
             }
         }
@@ -65,14 +64,29 @@ void Ppu::Run(uint32_t masterClocks)
             if (IsRendering())
                 vramAddr = (vramAddr & ~0x7BE0) | (tempVramAddr & 0x7BE0);
         }
-        else if (dot == 341)
+        else if ((dot == 328 || dot == 336) && (scanline < 240 || scanline == 261))
+        {
+            if (IsRendering())
+            {
+                FetchNextTile();
+                if (dot == 328)
+                {
+                    bgShiftHigh <<= 8;
+                    bgShiftLow <<= 8;
+                    paletteShiftHigh <<=8;
+                    paletteShiftLow <<= 8;
+                }
+            }
+        }
+        else if (dot == 340)
         {
             scanline++;
-            dot = 0;
+            // Let dot roll over to 0 on next increment.
+            dot = 0xFFFF;
             // Reset mclks counter, but keep remainder.
             mclks -= 341 * 4;
 
-            if (scanline == 241)
+            if (scanline == 240)
             {
                 isRendering = false;
                 isBeforeFirstVblank = false;
@@ -88,16 +102,17 @@ void Ppu::Run(uint32_t masterClocks)
             else if (scanline == 261)
             {
                 isRendering = true;
+                regPpuStatus = 0;
             }
             else if (scanline == 262)
             {
                 scanline = 0;
-                regPpuStatus = 0;
             }
         }
+
+        dot++;
     }
 }
-
 
 
 uint8_t Ppu::ReadRegister(uint16_t address)
@@ -116,8 +131,6 @@ uint8_t Ppu::ReadRegister(uint16_t address)
             break;
 
         case 0x07: // VRAMDATA
-            dataBusValue = vram[vramAddr];
-
             if (vramAddr < NAMETABLE_START_ADDR)
             {
                 LogDisplay("Redirecting read to cartridge");
@@ -128,8 +141,9 @@ uint8_t Ppu::ReadRegister(uint16_t address)
             {
                 // TODO: Handle extra nametables on cartridge.
                 dataBusValue = vramReadBuffer;
-                vramReadBuffer = vram[vramAddr & VRAM_SIZE_MASK];
-                LogDisplay("Read %02X from vram[%04X]", dataBusValue, (vramAddr & VRAM_SIZE_MASK));
+                uint16_t addr = MapNameTableAddress(vramAddr);
+                vramReadBuffer = vram[addr];
+                LogDisplay("Read %02X from vram[%04X]", dataBusValue, addr);
             }
             else
             {
@@ -158,7 +172,7 @@ uint8_t Ppu::ReadRegister(uint16_t address)
 
 void Ppu::WriteRegister(uint16_t address, uint8_t value)
 {
-    LogDisplay("PPU WriteRegister %04X = %02X", address, value);
+    LogDisplay("PPU WriteRegister %04X = %02X %d:%d", address, value, scanline, dot);
 
     dataBusValue = value;
 
@@ -272,8 +286,9 @@ void Ppu::WriteRegister(uint16_t address, uint8_t value)
             else if (vramAddr < PALETTE_START_ADDR)
             {
                 // TODO: Handle extra nametables on cartridge.
-                vram[vramAddr & VRAM_SIZE_MASK] = value;
-                LogDisplay("Wrote %02X to vram[%04X]", value, (vramAddr & VRAM_SIZE_MASK));
+                uint16_t addr = MapNameTableAddress(vramAddr);
+                vram[addr] = value;
+                LogDisplay("Wrote %02X to vram[%04X]", value, addr);
             }
             else
             {
@@ -288,13 +303,26 @@ void Ppu::WriteRegister(uint16_t address, uint8_t value)
                 LogDisplay("Wrote %02X to cram[%02X]", value, (vramAddr & CRAM_SIZE_MASK));
             }
 
-            vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
+            if (IsRendering())
+            {
+                IncrementXScroll();
+                IncrementYScroll();
+            }
+            else
+                vramAddr = (vramAddr + vramAddrInc) & PPU_ADDR_MASK;
             break;
     }
 }
 
 
-void Ppu::IncrementXScroll()
+inline uint16_t Ppu::MapNameTableAddress(uint16_t address) const
+{
+    // Vertical nametables (horizontal mirroring) moves bit 11 down to bit 10.
+    return (address & 0x3FF) | ((address >> (1 - isHorizontalNametable)) & 0x400);
+}
+
+
+inline void Ppu::IncrementXScroll()
 {
     if ((vramAddr & 0x001F) == 0x1F)
     {
@@ -306,7 +334,7 @@ void Ppu::IncrementXScroll()
 }
 
 
-void Ppu::IncrementYScroll()
+inline void Ppu::IncrementYScroll()
 {
     if ((vramAddr & 0x7000) != 0x7000)
         vramAddr += 0x1000;
@@ -328,48 +356,160 @@ void Ppu::IncrementYScroll()
 }
 
 
-uint8_t Ppu::GetPixelColor(uint16_t tile, uint8_t x, uint8_t y) const
+void Ppu::LoadNextSprites()
 {
-    uint16_t addr = bgBaseAddr + (tile * 8 * 2);
-    uint8_t low = cartridge->ReadChr(addr + y);
-    uint8_t high = cartridge->ReadChr(addr + y + 8);
+    spriteCount = 0;
+    sprites.fill({});
 
-    uint8_t xOffset = 7 - x;
-    uint8_t bit0 = (low >> xOffset) & 0x01;
-    uint8_t bit1 = (high >> xOffset) & 0x01;
+    for (size_t i = 0; i < OAM_SIZE; i += 4)
+    {
+        uint8_t spriteY = oam[i];
 
-    return (bit1 << 1) | bit0;
+        if (scanline < spriteY || scanline >= spriteY + spriteHeight)
+            continue;
+
+        if (spriteCount < 8)
+        {
+            if (i == 0)
+                isSprite0OnLine = true;
+            sprites[spriteCount++] = {oam[i], oam[i + 1], oam[i + 2], oam[i + 3]};
+        }
+        else
+        {
+            Bytes::SetBit<5>(regPpuStatus);
+            break;
+        }
+    }
 }
 
 
-void Ppu::DrawScanline(uint16_t scanline)
+inline void Ppu::FetchNextTile()
 {
-    for (int i = 0; i < 256; i++)
+    uint16_t tileAddr = 0x2000 | (vramAddr & 0x0FFF);
+    uint8_t tile = vram[MapNameTableAddress(tileAddr)];
+
+    uint16_t addr = bgBaseAddr + (tile * 8 * 2);
+    uint8_t y = (vramAddr >> 12) & 0x07;
+    uint8_t low = cartridge->ReadChr(addr + y);
+    uint8_t high = cartridge->ReadChr(addr + y + 8);
+    bgShiftHigh |= high;
+    bgShiftLow |= low;
+
+    uint16_t attrAddr = 0x23C0 | (vramAddr & 0x0C00) | ((vramAddr >> 4) & 0x38) | ((vramAddr >> 2) & 0x07);
+    uint8_t attr = vram[MapNameTableAddress(attrAddr)];
+    uint8_t shift = ((vramAddr >> 4) & 0x04) | (vramAddr & 0x02); // Use bit 1 of coarse Y & X scroll.
+    if ((attr >> (shift + 1)) & 0x01)
+        paletteShiftHigh |= 0xFF;
+    if ((attr >> shift) & 0x01)
+        paletteShiftLow |= 0xFF;
+
+    IncrementXScroll();
+}
+
+
+inline uint8_t Ppu::GetBgPixelColor() const
+{
+    uint8_t xShift = (7 - fineScroll) + 8;
+    uint8_t highBit = (bgShiftHigh >> xShift) & 0x01;
+    uint8_t lowBit = (bgShiftLow >> xShift) & 0x01;
+
+    uint8_t cramIndex = (highBit << 1) | lowBit;
+    if (cramIndex != 0)
     {
-        uint16_t tileAddr = 0x2000 | (vramAddr & 0x0FFF);
-        uint16_t attrAddr = 0x23C0 | (vramAddr & 0x0C00) | ((vramAddr >> 4) & 0x38) | ((vramAddr >> 2) & 0x07);
-        uint8_t xOffset = (i + fineScroll) & 0x07;
-        uint8_t yOffset = (vramAddr >> 12) & 0x07;
+        uint8_t palHighBit = (paletteShiftHigh >> xShift) & 0x01;
+        uint8_t palLowBit = (paletteShiftLow >> xShift) & 0x01;
+        cramIndex = (palHighBit << 3) | (palLowBit << 2) | cramIndex;
+    }
 
-        uint8_t tile = vram[tileAddr & NAMETABLE_SIZE_MASK];
-        uint8_t attr = vram[attrAddr & NAMETABLE_SIZE_MASK];
+    return cramIndex;
+}
 
-        uint8_t cramIndex = GetPixelColor(tile, xOffset, yOffset);
 
-        // If the low bits are 0, we don't care about the high bits, since it will be the backdrop color.
+inline uint8_t Ppu::GetSpritePixelColor(uint8_t x, uint8_t y) const
+{
+    for (int i = 0; i < spriteCount; i++)
+    {
+        if (x < sprites[i].x || x >= sprites[i].x + 8)
+            continue;
+
+        uint8_t xOffset = x - sprites[i].x;
+        uint8_t yOffset = y - sprites[i].y - 1;
+        uint8_t tileIndex = sprites[i].tile;
+        uint8_t attr = sprites[i].attr;
+        uint16_t baseAddr = oamBaseAddr;
+
+        // Tall sprites always start on an even tile, and the low bit selects the pattern table.
+        if (spriteHeight == 16)
+        {
+            baseAddr = (tileIndex & 0x01) << 12;
+            tileIndex &= 0xFE;
+        }
+
+        if (Bytes::TestBit<6>(attr))
+            xOffset = 7 - xOffset;
+        if (Bytes::TestBit<7>(attr))
+            yOffset = (spriteHeight - 1) - yOffset;
+
+        uint16_t addr = baseAddr + (tileIndex * 8 * 2);
+        uint8_t low = cartridge->ReadChr(addr + yOffset);
+        uint8_t high = cartridge->ReadChr(addr + yOffset + 8);
+
+        uint8_t xShift = 7 - xOffset;
+        uint8_t highBit = (high >> xShift) & 0x01;
+        uint8_t lowBit = (low >> xShift) & 0x01;
+
+        uint8_t cramIndex = (highBit << 1) | lowBit;
         if (cramIndex != 0)
         {
-            uint8_t shift = ((vramAddr >> 4) & 0x04) | (vramAddr & 0x02);
-            uint8_t highBits = ((attr >> shift) & 0x03) << 2;
-            cramIndex = highBits | cramIndex;
+            // Stuff some extra data in the high bits for use in DrawBackground().
+            cramIndex = ((attr & 0x20) << 2) |               // Bit 7, priority
+                        ((i == 0 && isSprite0OnLine) << 6) | // Bit 6, sprite0
+                        0x10 |                               // Bit 4, select sprite palette
+                        ((attr & 0x03) << 2) |               // Bit 2-3
+                        cramIndex;                           // Bit 0-1
+            return cramIndex;
         }
-        uint8_t colorIndex = cram[cramIndex];
-
-        frameBuffer[(scanline * 256) + i] = ColorTable[colorIndex];
-
-        if (xOffset == 7)
-            IncrementXScroll();
     }
+
+    return 0;
+}
+
+
+inline void Ppu::DrawBackground(uint8_t x, uint8_t y)
+{
+    if (((x & 0x07) == 0) && x != 0)
+        FetchNextTile();
+
+    uint8_t bgCramIndex = 0;
+    uint8_t spriteCramIndex = 0;
+
+    if (enableBg)
+        bgCramIndex = GetBgPixelColor();
+    if (enableSprites)
+        spriteCramIndex = GetSpritePixelColor(x, y);
+
+    if (bgCramIndex != 0 && spriteCramIndex != 0)
+    {
+        if (Bytes::TestBit<6>(spriteCramIndex) && !Bytes::TestBit<6>(regPpuStatus))
+        {
+            Bytes::SetBit<6>(regPpuStatus);
+            LogDisplay("Sprite 0 hit x=%d y=%d", x, y);
+        }
+
+        if (!Bytes::TestBit<7>(spriteCramIndex))
+            bgCramIndex = spriteCramIndex;
+    }
+    else if (bgCramIndex == 0)
+        bgCramIndex = spriteCramIndex;
+
+    uint8_t colorIndex = cram[bgCramIndex & 0x1F];
+
+    frameBuffer[(y * 256) + x] = ColorTable[colorIndex];
+
+    bgShiftHigh <<= 1;
+    bgShiftLow <<= 1;
+    paletteShiftHigh <<= 1;
+    paletteShiftLow <<= 1;
 }
 
 
